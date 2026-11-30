@@ -15,7 +15,8 @@ import (
 // start failure as ErrStartFailed wrapping its cause and the code the
 // constructor or hook attached, and a shutdown exit code as
 // ErrShutdownExitCode. One lookup therefore covers both, and an error without
-// a code needs no wrapping to exit 1.
+// a code needs no wrapping to exit 1. For slice flags, the first explicit CLI
+// occurrence replaces an environment value; later CLI occurrences append.
 func Execute(cmd *cobra.Command) {
 	bindEnvForExecute(cmd)
 	if err := cmd.Execute(); err != nil {
@@ -62,8 +63,33 @@ func bindEnvToFlagSetWithDeferredErrors(set *pflag.FlagSet, bindingErrors map[*p
 		}
 		if err := bindEnvToFlag(set, flag); err != nil {
 			bindingErrors[flag] = err
+			return
+		}
+		if flag.Changed {
+			if slice, ok := flag.Value.(pflag.SliceValue); ok {
+				flag.Value = &cliPrecedenceSliceValue{Value: flag.Value, SliceValue: slice, fromEnvironment: true}
+			}
 		}
 	})
+}
+
+// cliPrecedenceSliceValue discards an environment-bound slice on the first CLI
+// occurrence. Later CLI occurrences retain pflag's normal append behavior.
+type cliPrecedenceSliceValue struct {
+	pflag.Value
+	pflag.SliceValue
+	fromEnvironment bool
+}
+
+func (v *cliPrecedenceSliceValue) Set(value string) error {
+	if !v.fromEnvironment {
+		return v.Value.Set(value)
+	}
+	if err := v.Replace(nil); err != nil {
+		return err
+	}
+	v.fromEnvironment = false
+	return v.Value.Set(value)
 }
 
 func rejectSelectedEnvErrorsBeforeRun(cmd *cobra.Command, bindingErrors map[*pflag.Flag]error) {

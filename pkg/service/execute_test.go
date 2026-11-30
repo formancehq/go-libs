@@ -70,6 +70,47 @@ func TestBindEnvBeforeRunPreservesExplicitFlagPrecedence(t *testing.T) {
 	require.Equal(t, 9999, effectivePort)
 }
 
+func TestBindEnvBeforeRunSlicePrecedence(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		args        []string
+		wantStrings []string
+		wantInts    []int
+		wantArray   []string
+	}{
+		{name: "environment only", args: []string{"run"}, wantStrings: []string{"env-one", "env-two"}, wantInts: []int{7, 8}, wantArray: []string{"env-array"}},
+		{name: "matching first CLI still appends later CLI", args: []string{"run", "--names=env-one,env-two", "--names=cli-three", "--numbers=7,8", "--numbers=9", "--labels=env-array", "--labels=cli-array"}, wantStrings: []string{"env-one", "env-two", "cli-three"}, wantInts: []int{7, 8, 9}, wantArray: []string{"env-array", "cli-array"}},
+		{name: "first CLI overrides", args: []string{"run", "--names=cli one", "--numbers=1,2", "--labels=cli-array"}, wantStrings: []string{"cli one"}, wantInts: []int{1, 2}, wantArray: []string{"cli-array"}},
+		{name: "repeated CLI appends", args: []string{"run", "--names=cli one", "--names=cli two", "--numbers=1,2", "--numbers=3", "--labels=cli-array", "--labels=second-array"}, wantStrings: []string{"cli one", "cli two"}, wantInts: []int{1, 2, 3}, wantArray: []string{"cli-array", "second-array"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("NAMES", "env-one,env-two")
+			t.Setenv("NUMBERS", "7,8")
+			t.Setenv("LABELS", "env-array")
+			root := &cobra.Command{Use: "service"}
+			run := &cobra.Command{Use: "run", RunE: func(cmd *cobra.Command, _ []string) error {
+				strings, err := cmd.Flags().GetStringSlice("names")
+				require.NoError(t, err)
+				ints, err := cmd.Flags().GetIntSlice("numbers")
+				require.NoError(t, err)
+				require.Equal(t, test.wantStrings, strings)
+				require.Equal(t, test.wantInts, ints)
+				array, err := cmd.Flags().GetStringArray("labels")
+				require.NoError(t, err)
+				require.Equal(t, test.wantArray, array)
+				return nil
+			}}
+			run.Flags().StringSlice("names", nil, "")
+			run.Flags().IntSlice("numbers", nil, "")
+			run.Flags().StringArray("labels", nil, "")
+			root.AddCommand(run)
+			root.SetArgs(test.args)
+			bindEnvForExecute(root)
+			require.NoError(t, root.Execute())
+		})
+	}
+}
+
 func TestBindEnvForExecuteBindsValidEnvironmentBeforeExecution(t *testing.T) {
 	t.Setenv("GRPC_PORT", "9999")
 
