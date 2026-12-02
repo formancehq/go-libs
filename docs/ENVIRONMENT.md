@@ -20,8 +20,11 @@ command's effective debug flag after CLI parsing, including an inherited
 persistent flag. Direct binding helpers use the debug flag already set on the
 flag set or command. Bare `DEBUG` environment variables do not enable this mode.
 
-Parsing, collection handling, whitespace, explicit CLI precedence, bare `DEBUG`
-handling, and selected-command rejection are unchanged.
+Parsing, collection handling, whitespace, bare `DEBUG` handling, and
+selected-command rejection are unchanged. With `service.Execute`, an explicit
+CLI slice value replaces an environment value on its first occurrence; later
+occurrences append. `IPNetSlice` environment values are bound after CLI parsing,
+so Cobra initialization callbacks cannot observe them.
 
 ## Exact environment binding
 
@@ -37,7 +40,7 @@ call the selected-command function from an `Args` validator, before any existing
 argument validation. This also binds before persistent pre-run hooks and required
 flag checks. Check and return its error. Cobra initialization callbacks run earlier
 and cannot use these environment values. Call `cmd.Execute()` yourself; do not
-combine exact binding with `service.Execute`, which retains legacy early binding.
+combine exact binding with `service.Execute`, which binds other legacy flags early.
 
 For example, bind before validating a command that accepts no positional arguments:
 
@@ -121,6 +124,6 @@ including in debug mode and through error unwrapping. `DEBUG` is always ignored;
 use the explicit CLI flag. Custom pflag values must not log their own input.
 
 The legacy binders and `service.Execute` retain their existing parsing, empty-value,
-debug disclosure and command-initialization behavior. Exact binding is an additive
+and debug disclosure behavior. Exact binding is an additive
 API. It is available only in source containing this change; no containing published
 release is asserted by this document.
