@@ -15,8 +15,8 @@ import (
 // start failure as ErrStartFailed wrapping its cause and the code the
 // constructor or hook attached, and a shutdown exit code as
 // ErrShutdownExitCode. One lookup therefore covers both, and an error without
-// a code needs no wrapping to exit 1. For slice flags, the first explicit CLI
-// occurrence replaces an environment value; later CLI occurrences append.
+// a code needs no wrapping to exit 1. For pflag SliceValue flags, the first
+// explicit CLI occurrence replaces an environment value; later ones append.
 func Execute(cmd *cobra.Command) {
 	bindEnvForExecute(cmd)
 	if err := cmd.Execute(); err != nil {
@@ -33,9 +33,8 @@ func exitCode(err error) int {
 }
 
 // bindEnvForExecute binds environment values early so Cobra initializers can
-// observe valid values, except IPNetSlice values, which pflag cannot replace
-// after binding. Those are bound after CLI parsing. Parse failures are deferred
-// until argument validation, after Cobra has marked explicit CLI flags Changed. A
+// observe valid values. Parse failures are deferred until argument validation,
+// after Cobra has marked explicit CLI flags Changed. A
 // malformed environment value therefore fails only when no higher-precedence
 // CLI value replaced it, and always before pre-run or run hooks start service
 // components.
@@ -60,9 +59,6 @@ func bindEnvToFlagSetWithDeferredErrors(set *pflag.FlagSet, bindingErrors map[*p
 			return
 		}
 		if _, alreadyBound := bindingErrors[flag]; alreadyBound {
-			return
-		}
-		if flag.Value.Type() == "ipNetSlice" {
 			return
 		}
 		if err := bindEnvToFlag(set, flag); err != nil {
@@ -105,9 +101,6 @@ func rejectSelectedEnvErrorsBeforeRun(cmd *cobra.Command, bindingErrors map[*pfl
 				return
 			}
 			selectedError = bindingErrors[flag]
-			if selectedError == nil && flag.Value.Type() == "ipNetSlice" {
-				selectedError = bindEnvToFlag(cmd.Flags(), flag)
-			}
 		})
 		if selectedError != nil {
 			return environmentBindingErrorForCommand(selectedError, cmd)
