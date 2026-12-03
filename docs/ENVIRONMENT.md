@@ -23,7 +23,8 @@ flag set or command. Bare `DEBUG` environment variables do not enable this mode.
 Parsing, collection handling, whitespace, bare `DEBUG` handling, and
 selected-command rejection are unchanged. With `service.Execute`, an explicit
 CLI slice value replaces an environment value on its first occurrence; later
-occurrences append.
+occurrences append. `IPNetSlice` environment values are bound after CLI parsing,
+so Cobra initialization callbacks cannot observe them.
 
 ## Exact environment binding
 

@@ -111,6 +111,53 @@ func TestBindEnvBeforeRunSlicePrecedence(t *testing.T) {
 	}
 }
 
+func TestBindEnvBeforeRunIPNetSlicePrecedence(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{name: "environment only", args: []string{"run"}, want: []string{"10.0.0.0/8"}},
+		{name: "first CLI overrides", args: []string{"run", "--cidrs=192.168.0.0/16"}, want: []string{"192.168.0.0/16"}},
+		{name: "repeated CLI appends", args: []string{"run", "--cidrs=192.168.0.0/16", "--cidrs=172.16.0.0/12"}, want: []string{"192.168.0.0/16", "172.16.0.0/12"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("CIDRS", "10.0.0.0/8")
+			root := &cobra.Command{Use: "service"}
+			run := &cobra.Command{Use: "run", RunE: func(cmd *cobra.Command, _ []string) error {
+				cidrs, err := cmd.Flags().GetIPNetSlice("cidrs")
+				if err != nil {
+					return err
+				}
+				got := make([]string, 0, len(cidrs))
+				for _, cidr := range cidrs {
+					got = append(got, cidr.String())
+				}
+				require.Equal(t, test.want, got)
+				return nil
+			}}
+			run.Flags().IPNetSlice("cidrs", nil, "")
+			root.AddCommand(run)
+			root.SetArgs(test.args)
+			bindEnvForExecute(root)
+			require.NoError(t, root.Execute())
+		})
+	}
+}
+
+func TestBindEnvBeforeRunIPNetSliceRejectsSelectedInvalidEnvironment(t *testing.T) {
+	t.Setenv("CIDRS", "invalid-cidr")
+	root := &cobra.Command{Use: "service", SilenceErrors: true, SilenceUsage: true}
+	runCalled := false
+	run := &cobra.Command{Use: "run", Run: func(*cobra.Command, []string) { runCalled = true }}
+	run.Flags().IPNetSlice("cidrs", nil, "")
+	root.AddCommand(run)
+	root.SetArgs([]string{"run"})
+	bindEnvForExecute(root)
+	require.ErrorContains(t, root.Execute(), "CIDRS")
+	require.False(t, runCalled)
+}
+
 func TestBindEnvForExecuteBindsValidEnvironmentBeforeExecution(t *testing.T) {
 	t.Setenv("GRPC_PORT", "9999")
 
