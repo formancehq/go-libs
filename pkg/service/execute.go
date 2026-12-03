@@ -15,7 +15,8 @@ import (
 // start failure as ErrStartFailed wrapping its cause and the code the
 // constructor or hook attached, and a shutdown exit code as
 // ErrShutdownExitCode. One lookup therefore covers both, and an error without
-// a code needs no wrapping to exit 1.
+// a code needs no wrapping to exit 1. For pflag SliceValue flags, the first
+// explicit CLI occurrence replaces an environment value; later ones append.
 func Execute(cmd *cobra.Command) {
 	bindEnvForExecute(cmd)
 	if err := cmd.Execute(); err != nil {
@@ -31,9 +32,9 @@ func exitCode(err error) int {
 	return 1
 }
 
-// bindEnvForExecute preserves the existing early environment binding so Cobra
-// initializers can observe valid values. Parse failures are deferred until
-// argument validation, after Cobra has marked explicit CLI flags Changed. A
+// bindEnvForExecute binds environment values early so Cobra initializers can
+// observe valid values. Parse failures are deferred until argument validation,
+// after Cobra has marked explicit CLI flags Changed. A
 // malformed environment value therefore fails only when no higher-precedence
 // CLI value replaced it, and always before pre-run or run hooks start service
 // components.
@@ -62,8 +63,33 @@ func bindEnvToFlagSetWithDeferredErrors(set *pflag.FlagSet, bindingErrors map[*p
 		}
 		if err := bindEnvToFlag(set, flag); err != nil {
 			bindingErrors[flag] = err
+			return
+		}
+		if flag.Changed {
+			if slice, ok := flag.Value.(pflag.SliceValue); ok {
+				flag.Value = &cliPrecedenceSliceValue{Value: flag.Value, SliceValue: slice, fromEnvironment: true}
+			}
 		}
 	})
+}
+
+// cliPrecedenceSliceValue discards an environment-bound slice on the first CLI
+// occurrence. Later CLI occurrences retain pflag's normal append behavior.
+type cliPrecedenceSliceValue struct {
+	pflag.Value
+	pflag.SliceValue
+	fromEnvironment bool
+}
+
+func (v *cliPrecedenceSliceValue) Set(value string) error {
+	if !v.fromEnvironment {
+		return v.Value.Set(value)
+	}
+	if err := v.Replace(nil); err != nil {
+		return err
+	}
+	v.fromEnvironment = false
+	return v.Value.Set(value)
 }
 
 func rejectSelectedEnvErrorsBeforeRun(cmd *cobra.Command, bindingErrors map[*pflag.Flag]error) {
