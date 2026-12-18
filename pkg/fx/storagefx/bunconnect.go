@@ -15,9 +15,11 @@ func BunConnectModule(connectionOptions connect.ConnectionOptions, debugMode boo
 	return fx.Options(
 		fx.Provide(func(logger logging.Logger) (*bun.DB, error) {
 			hooks := make([]bun.QueryHook, 0)
-			debugHook := debug.NewQueryHook()
-			debugHook.Debug = debugMode
-			hooks = append(hooks, debugHook)
+			if !connectionOptions.RedactQueryTelemetry {
+				debugHook := debug.NewQueryHook()
+				debugHook.Debug = debugMode
+				hooks = append(hooks, debugHook)
+			}
 
 			logger.
 				WithFields(map[string]any{

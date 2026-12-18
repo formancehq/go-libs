@@ -31,7 +31,11 @@ func (p pgxTracer) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, data pgx.Trac
 	span := trace.SpanFromContext(ctx)
 	defer span.End()
 	if data.Err != nil {
-		span.RecordError(data.Err)
+		err := data.Err
+		if ctx.Value(redactQueryTelemetryKey{}) == true {
+			err = redactQueryError(err)
+		}
+		span.RecordError(err)
 	}
 }
 

@@ -23,6 +23,9 @@ type ConnectionOptions struct {
 	ConnMaxIdleTime    time.Duration
 	ConnMaxLifetime    time.Duration
 	Connector          func(dsn string) (driver.Connector, error) `json:",omitempty"`
+	// RedactQueryTelemetry excludes interpolated values and database error messages
+	// from built-in Bun query traces and their pgx child spans.
+	RedactQueryTelemetry bool `json:",omitempty"`
 }
 
 func (opts ConnectionOptions) String() string {
@@ -81,7 +84,12 @@ func OpenSQLDB(ctx context.Context, options ConnectionOptions, hooks ...bun.Quer
 	}
 
 	db := bun.NewDB(sqldb, pgdialect.New(), bun.WithDiscardUnknownColumns())
-	db.AddQueryHook(bunotel.NewQueryHook(bunotel.WithFormattedQueries(true)))
+	hook := bunotel.NewQueryHook(bunotel.WithFormattedQueries(!options.RedactQueryTelemetry))
+	if options.RedactQueryTelemetry {
+		db.AddQueryHook(redactedQueryHook{QueryHook: hook})
+	} else {
+		db.AddQueryHook(hook)
+	}
 	for _, hook := range hooks {
 		db.AddQueryHook(hook)
 	}

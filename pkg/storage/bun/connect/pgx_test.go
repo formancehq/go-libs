@@ -91,9 +91,15 @@ type fakePGServer struct {
 	done          chan struct{}
 	showCount     atomic.Int64
 	hangShowAfter int64
+	queryError    []byte
 }
 
 func startFakePG(t *testing.T, hangShowAfter int64) *fakePGServer {
+	t.Helper()
+	return startFakePGWithQueryError(t, hangShowAfter, nil)
+}
+
+func startFakePGWithQueryError(t *testing.T, hangShowAfter int64, queryError []byte) *fakePGServer {
 	t.Helper()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -101,7 +107,7 @@ func startFakePG(t *testing.T, hangShowAfter int64) *fakePGServer {
 		t.Fatalf("listen: %v", err)
 	}
 
-	server := &fakePGServer{ln: ln, done: make(chan struct{}), hangShowAfter: hangShowAfter}
+	server := &fakePGServer{ln: ln, done: make(chan struct{}), hangShowAfter: hangShowAfter, queryError: queryError}
 	go server.acceptLoop()
 	t.Cleanup(server.close)
 	return server
@@ -190,7 +196,11 @@ func (s *fakePGServer) handleConn(conn net.Conn) error {
 				return err
 			}
 		default:
-			if _, err := conn.Write(fakePGEmptyQueryResult()); err != nil {
+			response := fakePGEmptyQueryResult()
+			if s.queryError != nil && strings.HasPrefix(query, "insert ") {
+				response = s.queryError
+			}
+			if _, err := conn.Write(response); err != nil {
 				return err
 			}
 		}

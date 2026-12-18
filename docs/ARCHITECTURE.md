@@ -6,6 +6,17 @@
 The project is organized by **functional domain** (bounded contexts), with a strict
 separation between pure logic and dependency injection wiring.
 
+## SQL query tracing
+
+`connect.ConnectionOptions.RedactQueryTelemetry` enables query templates and
+sanitized query error traces for Bun and the built-in pgx tracer. PostgreSQL
+SQLSTATE is retained, and application callers receive their original errors.
+The FX Bun connection module also skips SQL debug logging when this option is
+set. Existing consumers keep their existing diagnostic behavior by default.
+Enable the option for sensitive tenant data. SQL text with inline literals,
+caller-supplied query hooks, and application logging of returned errors remain
+caller responsibilities.
+
 ## Directory Structure
 
 ```
