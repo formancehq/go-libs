@@ -95,6 +95,8 @@ func (a *App) Run(cmd *cobra.Command) error {
 		return fmt.Errorf("%w: %w", ErrStartFailed, cause)
 	}
 
+	markAsAppReady(cmd.Context())
+
 	var exitCode int
 	select {
 	case <-cmd.Context().Done():
@@ -140,15 +142,6 @@ func (a *App) newFxApp(logger logging.Logger, gracePeriod time.Duration, totalSt
 		a.options,
 		fx.NopLogger,
 		fx.Supply(fx.Annotate(logger, fx.As(new(logging.Logger)))),
-		fx.Invoke(func(lc fx.Lifecycle) {
-			lc.Append(fx.Hook{
-				OnStart: func(ctx context.Context) error {
-					markAsAppReady(ctx)
-
-					return nil
-				},
-			})
-		}),
 		fx.StopTimeout(totalStopTimeout),
 	)
 	options = append([]fx.Option{

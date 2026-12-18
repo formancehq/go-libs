@@ -75,6 +75,10 @@ func markAsAppStopped(ctx context.Context) {
 	close(lc.stopped)
 }
 
+// Ready returns a channel closed after App.Run successfully completes startup.
+// The command context can be cancelled immediately after this signal to stop
+// the running application gracefully. A context without a lifecycle returns
+// an already closed channel.
 func Ready(ctx context.Context) chan struct{} {
 	lc := lifecycleFromContext(ctx)
 	if lc == nil {
