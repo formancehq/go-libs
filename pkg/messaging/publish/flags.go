@@ -36,6 +36,7 @@ const (
 	PublisherNatsReconnectWaitFlag = "publisher-nats-reconnect-wait"
 	PublisherNatsAutoProvisionFlag = "publisher-nats-auto-provision"
 	PublisherNatsNkeyFileFlag      = "publisher-nats-nkey-file"
+	PublisherNatsTokenFileFlag     = "publisher-nats-token-file"
 	// SQS Listener configuration
 	SubscriberSqsEnabledFlag          = "subscriber-sqs-enabled"
 	SubscriberSqsEndpointOverrideFlag = "subscriber-sqs-endpoint-override"
@@ -162,4 +163,5 @@ func InitNatsCLIFlags(flags *pflag.FlagSet, serviceName string, options ...func(
 	flags.String(PublisherNatsURLFlag, values.PublisherNatsURL, "Nats url")
 	flags.Bool(PublisherNatsAutoProvisionFlag, values.PublisherNatsAutoProvision, "Auto create streams")
 	flags.StringArray(PublisherNatsNkeyFileFlag, []string{}, "Nats: nkey file (can be used multiple times)")
+	flags.String(PublisherNatsTokenFileFlag, "", "Nats: file containing the authentication token, read on each connection (eg. a Kubernetes projected service account token)")
 }

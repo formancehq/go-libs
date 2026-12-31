@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -453,6 +454,11 @@ func PublishModuleFromFlags(cmd *cobra.Command, debug bool) fx.Option {
 		maxReconnect, _ := cmd.Flags().GetInt(publish.PublisherNatsMaxReconnectFlag)
 		maxReconnectWait, _ := cmd.Flags().GetDuration(publish.PublisherNatsReconnectWaitFlag)
 		nkeyFiles, _ := cmd.Flags().GetStringArray(publish.PublisherNatsNkeyFileFlag)
+		tokenFile, _ := cmd.Flags().GetString(publish.PublisherNatsTokenFileFlag)
+		if tokenFile != "" && len(nkeyFiles) > 0 {
+			return fx.Error(fmt.Errorf("--%s and --%s are mutually exclusive",
+				publish.PublisherNatsTokenFileFlag, publish.PublisherNatsNkeyFileFlag))
+		}
 
 		natsOptions := []nats.Option{
 			nats.Name(natsConnName),
@@ -474,6 +480,15 @@ func PublishModuleFromFlags(cmd *cobra.Command, debug bool) fx.Option {
 			autoProvision,
 			natsOptions...,
 		))
+		if tokenFile != "" {
+			// The publisher config is the one used to open the shared connection.
+			options = append(options, fx.Decorate(func(config wNats.PublisherConfig, logger logging.Logger) wNats.PublisherConfig {
+				config.NatsOptions = append(slices.Clip(config.NatsOptions), publish.NATSTokenFileOption(tokenFile, func(err error) {
+					logger.Errorf("nats authentication: %v", err)
+				}))
+				return config
+			}))
+		}
 
 	case sqsSubscriberEnabled, snsPublisherEnabled:
 		if sqsSubscriberEnabled {
