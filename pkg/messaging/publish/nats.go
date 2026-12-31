@@ -95,5 +95,10 @@ func (c *NatsDefaultCallbacks) ConnectedCB(nc *nats.Conn) {
 }
 
 func (c *NatsDefaultCallbacks) AsyncErrorCB(nc *nats.Conn, sub *nats.Subscription, err error) {
+	// Connection-level errors, such as an expired authentication, have no subscription.
+	if sub == nil {
+		c.logger.Errorf("nats async error for %s: %v", nc.Opts.Name, err)
+		return
+	}
 	c.logger.Errorf("nats async error for %s with subject %s: %v", nc.Opts.Name, sub.Subject, err)
 }
